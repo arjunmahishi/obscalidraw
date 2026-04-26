@@ -61,6 +61,9 @@ Obscalidraw reads both drawing formats emitted by the Obsidian Excalidraw plugin
 - raw `json`
 - plugin `compressed-json`
 
+Input files may include the canonical `# Excalidraw Data` heading or only a
+plugin `## Drawing` block. Writes normalize documents to the canonical wrapper.
+
 Obscalidraw writes raw `json` because the plugin can read it and raw JSON is
 easier for agents and humans to inspect. The plugin may later rewrite the same
 drawing as `compressed-json` when Obsidian saves it.

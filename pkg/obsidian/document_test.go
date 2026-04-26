@@ -119,6 +119,84 @@ func TestParseCompressedJSON(t *testing.T) {
 	}
 }
 
+func TestParseHeadinglessCompressedJSON(t *testing.T) {
+	chunked := compressedSceneFixture[:120] + "\n\n" + compressedSceneFixture[120:]
+	prefix := "---\n\nexcalidraw-plugin: parsed\ntags: [excalidraw]\n\n---\nplugin warning\n\n"
+	testCases := []struct {
+		name              string
+		input             string
+		wantSceneText     string
+		wantElementLinks  map[string]string
+		wantEmbeddedFiles map[string]string
+	}{
+		{
+			name:  "drawing block only",
+			input: prefix + "## Drawing\n```compressed-json\n" + chunked + "\n```\n%%\n",
+		},
+		{
+			name:  "wrapped drawing block",
+			input: prefix + "%%\n## Drawing\n```compressed-json\n" + chunked + "\n```\n%%\n",
+		},
+		{
+			name: "metadata sections before drawing",
+			input: prefix + "## Text Elements\nMarkdown text ^text1234\n\n" +
+				"## Element Links\ntext1234: [[Target Note]]\n\n" +
+				"## Embedded Files\nfile1234: [[image.png]]\n\n" +
+				"%%\n## Drawing\n```compressed-json\n" + chunked + "\n```\n%%\n",
+			wantSceneText: "Markdown text",
+			wantElementLinks: map[string]string{
+				"text1234": "[[Target Note]]",
+			},
+			wantEmbeddedFiles: map[string]string{
+				"file1234": "[[image.png]]",
+			},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			parsed, err := Parse([]byte(tc.input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := parsed.Prefix, prefix; got != want {
+				t.Fatalf("prefix = %q, want %q", got, want)
+			}
+			if got, want := len(parsed.Scene.Elements), 1; got != want {
+				t.Fatalf("elements = %d, want %d", got, want)
+			}
+			if tc.wantSceneText != "" {
+				if got := parsed.Scene.Elements[0].Text; got != tc.wantSceneText {
+					t.Fatalf("scene text = %q, want %q", got, tc.wantSceneText)
+				}
+			}
+			for id, want := range tc.wantElementLinks {
+				if got := parsed.ElementLinks[id]; got != want {
+					t.Fatalf("element link %s = %q, want %q", id, got, want)
+				}
+			}
+			for id, want := range tc.wantEmbeddedFiles {
+				if got := parsed.EmbeddedFiles[id]; got != want {
+					t.Fatalf("embedded file %s = %q, want %q", id, got, want)
+				}
+			}
+
+			data, err := parsed.Marshal()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(data), "# Excalidraw Data") {
+				t.Fatalf("marshal should add # Excalidraw Data, got:\n%s", data)
+			}
+			if strings.Contains(string(data), "```compressed-json") {
+				t.Fatalf("marshal should write raw json, got:\n%s", data)
+			}
+			if !strings.Contains(string(data), "```json") {
+				t.Fatalf("marshal should write json fence, got:\n%s", data)
+			}
+		})
+	}
+}
+
 func TestParseInvalidCompressedJSON(t *testing.T) {
 	input := []byte("# Excalidraw Data\n\n## Drawing\n```compressed-json\nabc\n```\n")
 	_, err := Parse(input)

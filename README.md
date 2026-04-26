@@ -114,8 +114,10 @@ The YAML decoder is strict: unknown fields are rejected.
 - `create` and `import-json` refuse to overwrite existing files.
 - `write` creates the target drawing if it does not exist and replaces the scene
   if it does.
-- The parser reads raw `json` and plugin `compressed-json` drawing fences.
-- The writer emits raw `json`; Obsidian Excalidraw can read it.
+- The parser reads raw `json` and plugin `compressed-json` drawing fences, even
+  when a plugin file has `## Drawing` without `# Excalidraw Data`.
+- The writer emits raw `json` with the canonical `# Excalidraw Data` wrapper;
+  Obsidian Excalidraw can read it.
 - Unknown Excalidraw JSON fields are preserved during parse and marshal.
 
 ## Packages

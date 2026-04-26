@@ -61,9 +61,9 @@ func WriteFile(path string, doc Document) error {
 
 func Parse(data []byte) (Document, error) {
 	content := string(data)
-	dataIdx := strings.Index(content, "# Excalidraw Data")
-	if dataIdx < 0 {
-		return Document{}, fmt.Errorf("missing # Excalidraw Data section")
+	dataIdx, err := pluginDataStart(content)
+	if err != nil {
+		return Document{}, err
 	}
 	prefix := content[:dataIdx]
 	pluginData := content[dataIdx:]
@@ -95,6 +95,39 @@ func Parse(data []byte) (Document, error) {
 		doc.EmbeddedFiles = map[string]string{}
 	}
 	return doc, nil
+}
+
+func pluginDataStart(content string) (int, error) {
+	if dataIdx := strings.Index(content, "# Excalidraw Data"); dataIdx >= 0 {
+		return dataIdx, nil
+	}
+
+	offset := 0
+	prevOffset := 0
+	prevLine := ""
+	sectionOffset := -1
+	for _, line := range strings.SplitAfter(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch trimmed {
+		case "## Text Elements", "## Element Links", "## Embedded Files":
+			if sectionOffset < 0 {
+				sectionOffset = offset
+			}
+		case "## Drawing":
+			dataOffset := offset
+			if strings.TrimSpace(prevLine) == "%%" {
+				dataOffset = prevOffset
+			}
+			if sectionOffset >= 0 && sectionOffset < dataOffset {
+				return sectionOffset, nil
+			}
+			return dataOffset, nil
+		}
+		prevOffset = offset
+		prevLine = line
+		offset += len(line)
+	}
+	return 0, fmt.Errorf("missing ## Drawing json fence")
 }
 
 func (d Document) Marshal() ([]byte, error) {
