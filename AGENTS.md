@@ -5,6 +5,8 @@
 - Format Go files with `gofmt -w <files>`; there is no repo task runner.
 - Run the CLI from source with `go run ./cmd/obscalidraw <command>`.
 - After Go changes, run `go test ./...` and `gopls` diagnostics.
+- After every behavior, command, or workflow change, reassess whether
+  `README.md` or `ARCHITECTURE.md` needs an update.
 
 ## Project Layout
 - CLI wiring lives in `cmd/obscalidraw`; keep it thin.
