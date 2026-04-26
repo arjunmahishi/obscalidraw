@@ -8,31 +8,35 @@ import (
 
 	"github.com/armahishi/obscalidraw/pkg/obsidian"
 	"github.com/armahishi/obscalidraw/pkg/spec"
+	"github.com/spf13/cobra"
 )
 
-func runWrite(args []string) error {
-	fs := newFlagSet("write")
-	vault := fs.String("vault", vaultDefault(), "Obsidian vault path")
-	file := fs.String("file", "", "optional YAML input file; stdin is used by default")
-	if err := fs.Parse(args); err != nil {
-		return err
+func newWriteCommand() *cobra.Command {
+	var vault string
+	var file string
+	cmd := &cobra.Command{
+		Use:   "write [--vault path] [--file input.yaml] <file>",
+		Short: "Create or replace a drawing from YAML on stdin",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			drawingSpec, err := readSpec(file, cmd.InOrStdin())
+			if err != nil {
+				return err
+			}
+			path, err := resolvePath(vault, args[0])
+			if err != nil {
+				return err
+			}
+			if err := writeDrawing(path, drawingSpec); err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), path)
+			return nil
+		},
 	}
-	if fs.NArg() != 1 {
-		return fmt.Errorf("write requires a drawing file")
-	}
-	drawingSpec, err := readSpec(*file, os.Stdin)
-	if err != nil {
-		return err
-	}
-	path, err := resolvePath(*vault, fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	if err := writeDrawing(path, drawingSpec); err != nil {
-		return err
-	}
-	fmt.Println(path)
-	return nil
+	cmd.Flags().StringVar(&vault, "vault", vaultDefault(), "Obsidian vault path")
+	cmd.Flags().StringVar(&file, "file", "", "optional YAML input file; stdin is used by default")
+	return cmd
 }
 
 func readSpec(file string, in io.Reader) (spec.Spec, error) {

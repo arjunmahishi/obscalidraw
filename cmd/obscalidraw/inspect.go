@@ -4,49 +4,55 @@ import (
 	"fmt"
 
 	"github.com/armahishi/obscalidraw/pkg/obsidian"
+	"github.com/spf13/cobra"
 )
 
-func runInspect(args []string) error {
-	fs := newFlagSet("inspect")
-	vault := fs.String("vault", vaultDefault(), "Obsidian vault path")
-	if err := fs.Parse(args); err != nil {
-		return err
+func newInspectCommand() *cobra.Command {
+	var vault string
+	cmd := &cobra.Command{
+		Use:   "inspect [--vault path] <file>",
+		Short: "Print drawing summary information",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			path, err := resolvePath(vault, args[0])
+			if err != nil {
+				return err
+			}
+			doc, err := obsidian.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "file: %s\n", path)
+			fmt.Fprintf(out, "elements: %d\n", len(doc.Scene.Elements))
+			fmt.Fprintf(out, "text elements: %d\n", len(doc.TextElements))
+			fmt.Fprintf(out, "element links: %d\n", len(doc.ElementLinks))
+			fmt.Fprintf(out, "embedded files: %d\n", len(doc.EmbeddedFiles))
+			return nil
+		},
 	}
-	if fs.NArg() != 1 {
-		return fmt.Errorf("inspect requires a drawing file")
-	}
-	path, err := resolvePath(*vault, fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	doc, err := obsidian.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	fmt.Printf("file: %s\n", path)
-	fmt.Printf("elements: %d\n", len(doc.Scene.Elements))
-	fmt.Printf("text elements: %d\n", len(doc.TextElements))
-	fmt.Printf("element links: %d\n", len(doc.ElementLinks))
-	fmt.Printf("embedded files: %d\n", len(doc.EmbeddedFiles))
-	return nil
+	cmd.Flags().StringVar(&vault, "vault", vaultDefault(), "Obsidian vault path")
+	return cmd
 }
 
-func runValidate(args []string) error {
-	fs := newFlagSet("validate")
-	vault := fs.String("vault", vaultDefault(), "Obsidian vault path")
-	if err := fs.Parse(args); err != nil {
-		return err
+func newValidateCommand() *cobra.Command {
+	var vault string
+	cmd := &cobra.Command{
+		Use:   "validate [--vault path] <file>",
+		Short: "Validate an Obsidian Excalidraw drawing",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			path, err := resolvePath(vault, args[0])
+			if err != nil {
+				return err
+			}
+			if err := obsidian.ValidateFile(path); err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), "ok")
+			return nil
+		},
 	}
-	if fs.NArg() != 1 {
-		return fmt.Errorf("validate requires a drawing file")
-	}
-	path, err := resolvePath(*vault, fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	if err := obsidian.ValidateFile(path); err != nil {
-		return err
-	}
-	fmt.Println("ok")
-	return nil
+	cmd.Flags().StringVar(&vault, "vault", vaultDefault(), "Obsidian vault path")
+	return cmd
 }
