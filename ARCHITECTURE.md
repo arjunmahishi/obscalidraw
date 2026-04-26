@@ -29,7 +29,7 @@ sequenceDiagram
     participant Doc as pkg/obsidian
     participant Vault as Obsidian vault
 
-    Agent->>CLI: obscalidraw create --spec spec.yaml "Drawing"
+    Agent->>CLI: obscalidraw create "Drawing" < spec.yaml
 	CLI->>Spec: parse and validate YAML spec
 	Spec->>Scene: compile semantic elements into Excalidraw scene
 	CLI->>Doc: create Obsidian Excalidraw document

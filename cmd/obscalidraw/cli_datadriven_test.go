@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,10 +21,9 @@ func runCLICommandTest(t *testing.T, vault string, d *datadriven.TestData) strin
 
 	args := []string{d.Cmd, "--vault", vault}
 	for _, arg := range d.CmdArgs {
-		key := testArgPath(t, vault, d, arg.Key)
-		args = append(args, key)
+		args = append(args, arg.Key)
 		for _, val := range arg.Vals {
-			args = append(args, testArgPath(t, vault, d, val))
+			args = append(args, val)
 		}
 	}
 
@@ -49,23 +46,6 @@ func runCLICommandTest(t *testing.T, vault string, d *datadriven.TestData) strin
 		fmt.Fprintf(&out, "stderr:\n%s", normalizeCLIOutput(stderr.String(), vault))
 	}
 	return datadrivenOutput(out.String())
-}
-
-func testArgPath(t *testing.T, vault string, d *datadriven.TestData, arg string) string {
-	t.Helper()
-	if filepath.IsAbs(arg) {
-		return arg
-	}
-	path := filepath.Join(vault, arg)
-	switch {
-	case (d.Cmd == "create" || d.Cmd == "apply") && strings.HasSuffix(arg, ".yaml"):
-		if err := os.WriteFile(path, []byte(d.Input), 0644); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	default:
-		return arg
-	}
 }
 
 func normalizeCLIOutput(output, vault string) string {

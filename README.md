@@ -1,8 +1,8 @@
 # Obscalidraw
 
 Obscalidraw is a CLI for creating and updating drawings for the Obsidian
-Excalidraw plugin from agent-friendly YAML specs. It is a CLI plus importable
-Go packages, not an MCP server.
+Excalidraw plugin from agent-friendly YAML specs on stdin. It is a CLI plus
+importable Go packages, not an MCP server.
 
 ## Why
 
@@ -29,7 +29,7 @@ go install ./cmd/obscalidraw
 
 ## Quick Start
 
-Save a YAML diagram request and create a drawing from it:
+Pipe a YAML diagram request into `create`:
 
 ```bash
 cat > /tmp/query-flow.yaml <<'YAML'
@@ -55,24 +55,23 @@ connections:
     label: query
 YAML
 
-obscalidraw create --vault ~/notes/obsedian --spec /tmp/query-flow.yaml "Query Flow"
+obscalidraw create --vault ~/notes/obsedian "Query Flow" < /tmp/query-flow.yaml
 obscalidraw validate --vault ~/notes/obsedian Excalidraw/query-flow.md
 ```
 
 ## Commands
 
 ```bash
-obscalidraw create [--vault path] [--folder Excalidraw] [--spec spec.yaml] <name>
-obscalidraw apply --spec spec.yaml [--vault path] <file>
+obscalidraw create [--vault path] [--folder Excalidraw] <name> < spec.yaml
+obscalidraw apply [--vault path] <file> < spec.yaml
 obscalidraw inspect [--vault path] <file>
 obscalidraw validate [--vault path] <file>
 ```
 
-`create` creates a new drawing and refuses to overwrite existing files. Without
-`--spec`, it creates an empty drawing. With `--spec`, it compiles the YAML spec
-into the initial scene.
+`create` creates a new drawing from a YAML spec on stdin and refuses to
+overwrite existing files.
 
-`apply` replaces an existing drawing scene from a YAML spec file.
+`apply` replaces an existing drawing scene from a YAML spec on stdin.
 
 ## YAML Spec
 
@@ -110,7 +109,8 @@ The YAML decoder is strict: unknown fields are rejected.
 - `OBSCALIDRAW_VAULT` overrides the default vault.
 - Relative drawing paths resolve under the vault; absolute paths are used as-is.
 - `create` refuses to overwrite existing files.
-- `apply` requires an existing drawing and replaces its scene from `--spec`.
+- `create` and `apply` read YAML specs from stdin.
+- `apply` requires an existing drawing and replaces its scene from stdin.
 - The parser reads raw `json` and plugin `compressed-json` drawing fences, even
   when a plugin file has `## Drawing` without `# Excalidraw Data`.
 - The writer emits raw `json` with the canonical `# Excalidraw Data` wrapper;

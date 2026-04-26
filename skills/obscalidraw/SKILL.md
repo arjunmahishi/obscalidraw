@@ -9,8 +9,8 @@ Use `obscalidraw` to create and update drawings for the Obsidian Excalidraw plug
 
 ## Core Workflow
 
-1. Save a YAML diagram request to a spec file.
-2. Run `obscalidraw create --spec` for new drawings, or `obscalidraw apply --spec` for existing drawings.
+1. Write a YAML diagram request.
+2. Pipe it to `obscalidraw create` for new drawings, or `obscalidraw apply` for existing drawings.
 3. Run `obscalidraw validate` after writing.
 
 ## Commands
@@ -39,7 +39,7 @@ connections:
     label: query
 YAML
 
-obscalidraw create --vault ~/notes/obsedian --spec /tmp/query-flow.yaml "Query Flow"
+obscalidraw create --vault ~/notes/obsedian "Query Flow" < /tmp/query-flow.yaml
 obscalidraw inspect --vault ~/notes/obsedian Excalidraw/query-flow.md
 obscalidraw validate --vault ~/notes/obsedian Excalidraw/query-flow.md
 ```
@@ -74,7 +74,7 @@ connections:
 ## Rules
 
 - Do not manually edit `compressed-json` drawing sections.
-- Prefer semantic YAML spec files over raw Excalidraw JSON.
+- Prefer semantic YAML specs over raw Excalidraw JSON.
 - Use stable element IDs in specs so regenerated drawings produce stable block references.
 - Use Obsidian links in `link`, such as `[[Some Note]]`, when elements should appear in backlinks.
 

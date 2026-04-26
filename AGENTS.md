@@ -32,7 +32,8 @@
 ## CLI Conventions
 - Default vault is `~/notes/obsedian`; `OBSCALIDRAW_VAULT` overrides it.
 - Relative drawing paths resolve under the vault; absolute paths are used as-is.
-- `apply` requires `--spec` and replaces the scene from the compiled YAML spec.
+- `create` and `apply` read YAML specs from stdin.
+- `apply` replaces the scene from the compiled YAML spec.
 - YAML spec element IDs must be non-empty and unique; connections must reference
   known element IDs.
 - YAML defaults: width `180`, height `80`, direction `right`; use `down` for

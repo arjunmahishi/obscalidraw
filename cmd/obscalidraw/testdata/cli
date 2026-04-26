@@ -1,5 +1,5 @@
-# Create a new drawing from a YAML spec file.
-create --spec=query-flow.yaml query-flow
+# Create a new drawing from a YAML spec on stdin.
+create query-flow
 elements:
   - id: user
     text: User
@@ -28,18 +28,24 @@ validate Excalidraw/query-flow.md
 stdout:
 ok
 
-# Create can create an empty drawing and refuses to overwrite it.
+# Create refuses to overwrite existing drawings.
 create sample
+elements:
+  - id: sample
+    text: Sample
 ----
 stdout:
 $VAULT/Excalidraw/sample.md
 
 create sample
+elements:
+  - id: sample
+    text: Sample
 ----
 error: drawing already exists: $VAULT/Excalidraw/sample.md
 
-# Apply replaces an existing drawing from a YAML spec file.
-apply Excalidraw/query-flow.md --spec=apply.yaml
+# Apply replaces an existing drawing from a YAML spec on stdin.
+apply Excalidraw/query-flow.md
 elements:
   - id: api
     text: API
@@ -47,18 +53,13 @@ elements:
 stdout:
 $VAULT/Excalidraw/query-flow.md
 
-# Required command-specific flags still return focused errors.
-apply Excalidraw/query-flow.md
-----
-error: apply requires --spec
-
 # Unknown commands are rejected by Cobra.
 unknown-command
 ----
 error: unknown command "unknown-command" for "obscalidraw"
 
 # Surface YAML validation errors from create.
-create --spec=bad.yaml bad
+create bad
 elements:
   - id: missing-target
 connections:
