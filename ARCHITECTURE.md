@@ -49,7 +49,7 @@ sequenceDiagram
 | Agent | Creates YAML diagram specs and invokes the CLI. |
 | `cmd/obscalidraw` | Handles flags, paths, stdout/stderr, and command dispatch. |
 | `pkg/spec` | Parses, validates, and compiles semantic YAML diagram specs. |
-| `pkg/layout` | Provides deterministic default positions. |
+| `pkg/layout` | Provides deterministic size-aware positions. |
 | `pkg/excalidraw` | Owns Excalidraw scene structs, constructors, validation, stable IDs, and JSON preservation. |
 | `pkg/obsidian` | Owns Obsidian Excalidraw Markdown parsing, writing, compressed-json decoding, and validation. |
 | Obsidian vault | Stores `.md` drawings consumed by the Obsidian Excalidraw plugin. |

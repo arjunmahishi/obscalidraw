@@ -42,6 +42,14 @@ elements:
 `,
 		},
 		{
+			name: "explicit geometry",
+			input: `
+elements:
+  - id: user
+    x: 10
+`,
+		},
+		{
 			name:  "empty input",
 			input: "\n",
 		},
@@ -71,18 +79,20 @@ func TestCompileSpec(t *testing.T) {
 	tests := []struct {
 		name       string
 		direction  string
-		wantArrowX float64
-		wantArrowY float64
-		wantWidth  float64
-		wantHeight float64
+		checkArrow func(t *testing.T, from, to, arrow excalidraw.Element)
 		checkLabel func(t *testing.T, arrow, label excalidraw.Element)
 	}{
 		{
-			name:       "default right",
-			wantArrowX: DefaultWidth,
-			wantArrowY: float64(DefaultHeight) / 2,
-			wantWidth:  80,
-			wantHeight: 0,
+			name: "default right",
+			checkArrow: func(t *testing.T, from, to, arrow excalidraw.Element) {
+				t.Helper()
+				if to.X <= from.X+from.Width {
+					t.Fatalf("to x = %v, want right of from end %v", to.X, from.X+from.Width)
+				}
+				if arrow.Width <= 0 || arrow.Height != 0 {
+					t.Fatalf("arrow width,height = %v,%v, want horizontal arrow", arrow.Width, arrow.Height)
+				}
+			},
 			checkLabel: func(t *testing.T, arrow, label excalidraw.Element) {
 				t.Helper()
 				if label.Y+label.Height >= arrow.Y {
@@ -91,12 +101,17 @@ func TestCompileSpec(t *testing.T) {
 			},
 		},
 		{
-			name:       "down",
-			direction:  "down",
-			wantArrowX: float64(DefaultWidth) / 2,
-			wantArrowY: DefaultHeight,
-			wantWidth:  0,
-			wantHeight: 80,
+			name:      "down",
+			direction: "down",
+			checkArrow: func(t *testing.T, from, to, arrow excalidraw.Element) {
+				t.Helper()
+				if to.Y <= from.Y+from.Height {
+					t.Fatalf("to y = %v, want below from end %v", to.Y, from.Y+from.Height)
+				}
+				if arrow.Height <= 0 || arrow.Width != 0 {
+					t.Fatalf("arrow width,height = %v,%v, want vertical arrow", arrow.Width, arrow.Height)
+				}
+			},
 			checkLabel: func(t *testing.T, arrow, label excalidraw.Element) {
 				t.Helper()
 				if label.X <= arrow.X {
@@ -138,18 +153,7 @@ func TestCompileSpec(t *testing.T) {
 			}
 			requireBoundElement(t, userShape, userText.ID, "text")
 
-			if got, want := arrow.X, test.wantArrowX; got != want {
-				t.Fatalf("arrow x = %v, want %v", got, want)
-			}
-			if got, want := arrow.Y, test.wantArrowY; got != want {
-				t.Fatalf("arrow y = %v, want %v", got, want)
-			}
-			if got, want := arrow.Width, test.wantWidth; got != want {
-				t.Fatalf("arrow width = %v, want %v", got, want)
-			}
-			if got, want := arrow.Height, test.wantHeight; got != want {
-				t.Fatalf("arrow height = %v, want %v", got, want)
-			}
+			test.checkArrow(t, userShape, apiShape, arrow)
 			if arrow.StartBinding == nil || arrow.StartBinding.ElementID != userShape.ID {
 				t.Fatalf("arrow start binding = %+v, want %q", arrow.StartBinding, userShape.ID)
 			}
@@ -172,22 +176,12 @@ func TestCompileSpec(t *testing.T) {
 	}
 }
 
-func TestCompileSpecRejectsUnreadableGeometry(t *testing.T) {
-	x0, y0 := 0.0, 0.0
-	xOverlap, yOverlap := 100.0, 0.0
+func TestCompileSpecRejectsLongConnectionLabels(t *testing.T) {
 	tests := []struct {
 		name    string
 		spec    Spec
 		wantErr string
 	}{
-		{
-			name: "overlapping elements",
-			spec: Spec{Elements: []Element{
-				{ID: "first", X: &x0, Y: &y0},
-				{ID: "second", X: &xOverlap, Y: &yOverlap},
-			}},
-			wantErr: "element \"second\" overlaps or is too close to element \"first\"",
-		},
 		{
 			name: "long connection label",
 			spec: Spec{
@@ -199,16 +193,6 @@ func TestCompileSpecRejectsUnreadableGeometry(t *testing.T) {
 				}},
 			},
 			wantErr: "has label longer than 32 runes",
-		},
-		{
-			name:    "non-positive element size",
-			spec:    Spec{Elements: []Element{{ID: "bad", Width: ptr(0)}}},
-			wantErr: "element \"bad\" has non-positive size",
-		},
-		{
-			name:    "non-finite element geometry",
-			spec:    Spec{Elements: []Element{{ID: "bad", X: ptr(math.NaN())}}},
-			wantErr: "element \"bad\" has non-finite geometry",
 		},
 	}
 
@@ -222,6 +206,50 @@ func TestCompileSpecRejectsUnreadableGeometry(t *testing.T) {
 				t.Fatalf("error = %q, want to contain %q", err, test.wantErr)
 			}
 		})
+	}
+}
+
+func TestCompileSpecLayoutsBranchesWithoutOverlap(t *testing.T) {
+	s := Spec{
+		Elements: []Element{
+			{ID: "request", Text: "Request"},
+			{ID: "parser", Text: "Parser"},
+			{ID: "validator", Text: "Validator"},
+			{ID: "compiler", Text: "Compiler"},
+			{ID: "note", Type: "text", Text: "Standalone notes are placed by the compiler too."},
+		},
+		Connections: []Connection{
+			{From: "request", To: "parser"},
+			{From: "parser", To: "validator"},
+			{From: "parser", To: "compiler"},
+		},
+	}
+	scene, err := s.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := generatedRects(scene.Elements)
+	for i := range boxes {
+		for j := i + 1; j < len(boxes); j++ {
+			if boxes[i].intersects(boxes[j]) {
+				t.Fatalf("generated rects overlap: %+v and %+v", boxes[i], boxes[j])
+			}
+		}
+	}
+}
+
+func TestCompileSpecSizesLongText(t *testing.T) {
+	s := Spec{Elements: []Element{{ID: "note", Type: "text", Text: strings.Repeat("long text ", 20)}}}
+	scene, err := s.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := scene.Elements[0]
+	if note.Width <= DefaultWidth {
+		t.Fatalf("note width = %v, want expanded width", note.Width)
+	}
+	if note.Height <= 60 {
+		t.Fatalf("note height = %v, want wrapped height", note.Height)
 	}
 }
 
@@ -246,12 +274,38 @@ func TestCompileSpecPlacesParallelLabelsWithoutOverlap(t *testing.T) {
 	}
 }
 
+func TestCompileSpecSizesMultilineText(t *testing.T) {
+	s := Spec{Elements: []Element{{ID: "note", Type: "text", Text: "one\ntwo\nthree\nfour"}}}
+	scene, err := s.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := scene.Elements[0]
+	if note.Height < 4*28+32 {
+		t.Fatalf("note height = %v, want enough height for explicit lines", note.Height)
+	}
+}
+
+func TestCompileSpecSizesCircleAsSquare(t *testing.T) {
+	s := Spec{Elements: []Element{{ID: "circle", Type: "circle", Text: "Circle"}}}
+	scene, err := s.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	circle := scene.Elements[0]
+	if got, want := circle.Type, "ellipse"; got != want {
+		t.Fatalf("circle element type = %q, want %q", got, want)
+	}
+	if circle.Width != circle.Height {
+		t.Fatalf("circle width,height = %v,%v, want square bounds", circle.Width, circle.Height)
+	}
+}
+
 func TestCompileSpecRoutesEllipseArrowsToEllipseEdge(t *testing.T) {
-	x1, y1, x2, y2 := 0.0, 0.0, 200.0, 200.0
 	s := Spec{
 		Elements: []Element{
-			{ID: "start", Type: "ellipse", X: &x1, Y: &y1, Width: ptr(100), Height: ptr(100)},
-			{ID: "end", Type: "ellipse", X: &x2, Y: &y2, Width: ptr(100), Height: ptr(100)},
+			{ID: "start", Type: "ellipse"},
+			{ID: "end", Type: "ellipse"},
 		},
 		Connections: []Connection{{From: "start", To: "end"}},
 	}
@@ -262,16 +316,16 @@ func TestCompileSpecRoutesEllipseArrowsToEllipseEdge(t *testing.T) {
 	startShape := scene.Elements[0]
 	endShape := scene.Elements[2]
 	arrow := scene.Elements[4]
-	if got, want := arrow.X, 50+50/math.Sqrt2; math.Abs(got-want) > 0.000001 {
+	if got, want := arrow.X, startShape.X+startShape.Width; math.Abs(got-want) > 0.000001 {
 		t.Fatalf("arrow x = %v, want %v", got, want)
 	}
-	if got, want := arrow.Y, 50+50/math.Sqrt2; math.Abs(got-want) > 0.000001 {
+	if got, want := arrow.Y, startShape.Y+startShape.Height/2; math.Abs(got-want) > 0.000001 {
 		t.Fatalf("arrow y = %v, want %v", got, want)
 	}
-	if got, want := arrow.X+arrow.Width, 250-50/math.Sqrt2; math.Abs(got-want) > 0.000001 {
+	if got, want := arrow.X+arrow.Width, endShape.X; math.Abs(got-want) > 0.000001 {
 		t.Fatalf("arrow end x = %v, want %v", got, want)
 	}
-	if got, want := arrow.Y+arrow.Height, 250-50/math.Sqrt2; math.Abs(got-want) > 0.000001 {
+	if got, want := arrow.Y+arrow.Height, endShape.Y+endShape.Height/2; math.Abs(got-want) > 0.000001 {
 		t.Fatalf("arrow end y = %v, want %v", got, want)
 	}
 	if arrow.StartBinding == nil || arrow.StartBinding.ElementID != startShape.ID {
@@ -282,10 +336,6 @@ func TestCompileSpecRoutesEllipseArrowsToEllipseEdge(t *testing.T) {
 	}
 	requireBoundElement(t, startShape, arrow.ID, "arrow")
 	requireBoundElement(t, endShape, arrow.ID, "arrow")
-}
-
-func ptr(v float64) *float64 {
-	return &v
 }
 
 func requireBoundElement(t *testing.T, el excalidraw.Element, id, typ string) {
@@ -311,6 +361,17 @@ func connectionLabels(elements []excalidraw.Element) []excalidraw.Element {
 
 func elementRect(el excalidraw.Element) rect {
 	return rect{x: el.X, y: el.Y, width: el.Width, height: el.Height}
+}
+
+func generatedRects(elements []excalidraw.Element) []rect {
+	var rects []rect
+	for _, el := range elements {
+		if el.Type == "arrow" || el.ContainerID != nil {
+			continue
+		}
+		rects = append(rects, elementRect(el))
+	}
+	return rects
 }
 
 func TestValidateRejectsInvalidSpec(t *testing.T) {

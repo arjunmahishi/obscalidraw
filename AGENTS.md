@@ -17,7 +17,7 @@
 - `pkg/obsidian` owns Obsidian Excalidraw Markdown parsing, writing, and
   validation.
 - `pkg/spec` owns YAML diagram specs and spec-to-scene compilation.
-- `pkg/layout` owns simple deterministic positioning.
+- `pkg/layout` owns deterministic size-aware positioning.
 - Agent-facing usage guidance lives in `skills/obscalidraw/SKILL.md`.
 
 ## Obsidian Excalidraw Behavior
@@ -36,8 +36,8 @@
 - `apply` replaces the scene from the compiled YAML spec.
 - YAML spec element IDs must be non-empty and unique; connections must reference
   known element IDs.
-- YAML defaults: width `180`, height `80`, direction `right`; use `down` for
-  top-to-bottom layout.
+- YAML specs describe semantics, not geometry. The tool owns sizing, placement,
+  and spacing. Default direction is `right`; use `down` for top-to-bottom layout.
 - Keep connection labels short, at most 32 runes; use standalone text elements for longer notes.
 
 ## Version Control

@@ -15,6 +15,8 @@ import (
 const (
 	DefaultWidth             = 180
 	DefaultHeight            = 80
+	maxNodeWidth             = 320
+	maxTextWidth             = 640
 	maxConnectionLabelRunes  = 32
 	collisionPadding         = 16
 	connectionLabelClearance = 80
@@ -28,14 +30,10 @@ type Spec struct {
 }
 
 type Element struct {
-	ID     string   `yaml:"id"`
-	Type   string   `yaml:"type"`
-	Text   string   `yaml:"text"`
-	X      *float64 `yaml:"x"`
-	Y      *float64 `yaml:"y"`
-	Width  *float64 `yaml:"width"`
-	Height *float64 `yaml:"height"`
-	Link   string   `yaml:"link"`
+	ID   string `yaml:"id"`
+	Type string `yaml:"type"`
+	Text string `yaml:"text"`
+	Link string `yaml:"link"`
 }
 
 type Connection struct {
@@ -100,23 +98,22 @@ func (s Spec) Compile() (excalidraw.Scene, error) {
 		return excalidraw.Scene{}, err
 	}
 	scene := excalidraw.NewScene()
-	ids := make([]string, 0, len(s.Elements))
+	nodes := make([]layout.Node, 0, len(s.Elements))
 	for _, el := range s.Elements {
-		ids = append(ids, el.ID)
+		width, height := elementSize(el)
+		nodes = append(nodes, layout.Node{ID: el.ID, Width: width, Height: height})
 	}
-	positions := layout.Positions(ids, layout.Direction(s.Direction))
+	edges := make([]layout.Edge, 0, len(s.Connections))
+	for _, conn := range s.Connections {
+		edges = append(edges, layout.Edge{From: conn.From, To: conn.To})
+	}
+	positions := layout.Positions(nodes, edges, layout.Direction(s.Direction))
 	placed := map[string]placedElement{}
 	occupied := make([]namedRect, 0, len(s.Elements)+len(s.Connections))
 	for _, el := range s.Elements {
-		x, y := positions[el.ID].X, positions[el.ID].Y
-		if el.X != nil {
-			x = *el.X
-		}
-		if el.Y != nil {
-			y = *el.Y
-		}
-		width := valueOr(el.Width, DefaultWidth)
-		height := valueOr(el.Height, DefaultHeight)
+		position := positions[el.ID]
+		x, y := position.X, position.Y
+		width, height := position.Width, position.Height
 		if !isFinite(x) || !isFinite(y) || !isFinite(width) || !isFinite(height) {
 			return excalidraw.Scene{}, fmt.Errorf("element %q has non-finite geometry", el.ID)
 		}
@@ -330,13 +327,6 @@ func maxInt(a, b int) int {
 	return b
 }
 
-func valueOr(v *float64, fallback float64) float64 {
-	if v == nil {
-		return fallback
-	}
-	return *v
-}
-
 func labelFor(el Element) string {
 	if strings.TrimSpace(el.Text) != "" {
 		return el.Text
@@ -362,4 +352,54 @@ func shapeKind(typ string) string {
 
 func isTextOnly(typ string) bool {
 	return strings.EqualFold(strings.TrimSpace(typ), "text")
+}
+
+func elementSize(el Element) (float64, float64) {
+	text := labelFor(el)
+	if isTextOnly(el.Type) {
+		return textBoxSize(text)
+	}
+	width, height := nodeSize(text)
+	if strings.EqualFold(strings.TrimSpace(el.Type), "circle") {
+		size := math.Max(width, height)
+		return size, size
+	}
+	return width, height
+}
+
+func nodeSize(text string) (float64, float64) {
+	maxLine := maxLineRunes(text)
+	width := math.Max(DefaultWidth, math.Min(maxNodeWidth, float64(maxLine)*11+48))
+	charsPerLine := maxInt(1, int((width-48)/11))
+	lines := wrappedLineCount(text, charsPerLine)
+	height := math.Max(DefaultHeight, float64(lines)*28+36)
+	return width, height
+}
+
+func textBoxSize(text string) (float64, float64) {
+	maxLine := maxLineRunes(text)
+	width := math.Max(240, math.Min(maxTextWidth, float64(maxLine)*9+48))
+	charsPerLine := maxInt(1, int((width-48)/9))
+	lines := wrappedLineCount(text, charsPerLine)
+	height := math.Max(60, float64(lines)*28+32)
+	return width, height
+}
+
+func maxLineRunes(text string) int {
+	maxLine := 1
+	for _, line := range strings.Split(text, "\n") {
+		if length := len([]rune(line)); length > maxLine {
+			maxLine = length
+		}
+	}
+	return maxLine
+}
+
+func wrappedLineCount(text string, charsPerLine int) int {
+	count := 0
+	for _, line := range strings.Split(text, "\n") {
+		lineLen := maxInt(1, len([]rune(line)))
+		count += int(math.Ceil(float64(lineLen) / float64(charsPerLine)))
+	}
+	return maxInt(1, count)
 }

@@ -87,8 +87,6 @@ Element fields:
 - `id`: required stable semantic ID.
 - `type`: `box`, `ellipse`, `circle`, or `text`; unknown values use `box`.
 - `text`: label shown in the drawing.
-- `x`, `y`: optional explicit position.
-- `width`, `height`: optional size overrides.
 - `link`: optional Obsidian or URL link, such as `[[Some Note]]`.
 
 Connection fields:
@@ -98,9 +96,10 @@ Connection fields:
 - `label`: optional short arrow label, up to 32 runes. Use standalone `text`
   elements for longer notes.
 
-Defaults are width `180`, height `80`, and direction `right`. Use direction
-`down` for top-to-bottom layout. Element IDs must be non-empty and unique;
-connections must reference known element IDs.
+The compiler owns geometry. Specs describe elements and relationships, not
+pixel positions or sizes. Default direction is `right`; use direction `down`
+for top-to-bottom layout. Element IDs must be non-empty and unique; connections
+must reference known element IDs.
 
 The YAML decoder is strict: unknown fields are rejected.
 
@@ -128,7 +127,7 @@ belongs in nearby `text` elements.
   IDs, and element constructors.
 - `pkg/obsidian`: Obsidian Excalidraw Markdown parsing, writing, and validation.
 - `pkg/spec`: YAML spec parsing, validation, and compilation.
-- `pkg/layout`: simple deterministic positioning.
+- `pkg/layout`: deterministic size-aware positioning.
 
 Agent-facing usage guidance lives in `skills/obscalidraw/SKILL.md`.
 
