@@ -359,6 +359,30 @@ func NewArrow(id string, x1, y1, x2, y2 float64) Element {
 	return el
 }
 
+func WithBoundText(container, text Element) (Element, Element) {
+	containerID := container.ID
+	text.ContainerID = &containerID
+	container.BoundElements = append(container.BoundElements, map[string]string{
+		"id":   text.ID,
+		"type": "text",
+	})
+	return container, text
+}
+
+func WithArrowBindings(arrow, start, end Element) (Element, Element, Element) {
+	arrow.StartBinding = &Binding{ElementID: start.ID}
+	arrow.EndBinding = &Binding{ElementID: end.ID}
+	start.BoundElements = append(start.BoundElements, map[string]string{
+		"id":   arrow.ID,
+		"type": "arrow",
+	})
+	end.BoundElements = append(end.BoundElements, map[string]string{
+		"id":   arrow.ID,
+		"type": "arrow",
+	})
+	return arrow, start, end
+}
+
 func WithLink(el Element, link string) Element {
 	link = strings.TrimSpace(link)
 	if link != "" {

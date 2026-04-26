@@ -89,7 +89,12 @@ stdout:
       "version": 1,
       "versionNonce": 1,
       "isDeleted": false,
-      "boundElements": [],
+      "boundElements": [
+        {
+          "id": "e401c753",
+          "type": "text"
+        }
+      ],
       "updated": 0,
       "link": null,
       "locked": false
@@ -125,6 +130,7 @@ stdout:
       "fontFamily": 1,
       "textAlign": "center",
       "verticalAlign": "middle",
+      "containerId": "5c7f32b3",
       "originalText": "API",
       "lineHeight": 1.25
     }
