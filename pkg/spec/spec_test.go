@@ -25,34 +25,42 @@ connections: []
 	}
 }
 
-func TestParseRejectsUnknownFields(t *testing.T) {
-	_, err := Parse(strings.NewReader(`
+func TestParseRejectsInvalidInput(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{
+			name: "unknown field",
+			input: `
 elements:
   - id: user
     unknown: value
-`))
-	if err == nil {
-		t.Fatal("expected unknown field error")
-	}
-}
-
-func TestParseRejectsEmptyInput(t *testing.T) {
-	_, err := Parse(strings.NewReader("\n"))
-	if err == nil {
-		t.Fatal("expected empty spec error")
-	}
-}
-
-func TestParseRejectsAdditionalDocuments(t *testing.T) {
-	_, err := Parse(strings.NewReader(`
+`,
+		},
+		{
+			name:  "empty input",
+			input: "\n",
+		},
+		{
+			name: "additional document",
+			input: `
 elements:
   - id: user
     text: User
 ---
 unknown: value
-`))
-	if err == nil {
-		t.Fatal("expected additional document error")
+`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Parse(strings.NewReader(test.input))
+			if err == nil {
+				t.Fatal("expected error")
+			}
+		})
 	}
 }
 
@@ -76,12 +84,40 @@ func TestCompileSpec(t *testing.T) {
 	}
 }
 
-func TestValidateUnknownConnection(t *testing.T) {
-	s := Spec{
-		Elements:    []Element{{ID: "user"}},
-		Connections: []Connection{{From: "user", To: "api"}},
+func TestValidateRejectsInvalidSpec(t *testing.T) {
+	tests := []struct {
+		name string
+		spec Spec
+	}{
+		{
+			name: "empty element id",
+			spec: Spec{Elements: []Element{{ID: ""}}},
+		},
+		{
+			name: "duplicate element id",
+			spec: Spec{Elements: []Element{{ID: "user"}, {ID: "user"}}},
+		},
+		{
+			name: "unknown connection from element",
+			spec: Spec{
+				Elements:    []Element{{ID: "api"}},
+				Connections: []Connection{{From: "user", To: "api"}},
+			},
+		},
+		{
+			name: "unknown connection to element",
+			spec: Spec{
+				Elements:    []Element{{ID: "user"}},
+				Connections: []Connection{{From: "user", To: "api"}},
+			},
+		},
 	}
-	if err := s.Validate(); err == nil {
-		t.Fatal("expected validation error")
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.spec.Validate(); err == nil {
+				t.Fatal("expected validation error")
+			}
+		})
 	}
 }

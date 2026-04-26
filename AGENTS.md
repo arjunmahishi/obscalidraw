@@ -2,6 +2,7 @@
 
 ## Commands
 - Run all tests with `go test ./...`.
+- Rewrite datadriven CLI expectations with `go test ./cmd/obscalidraw -rewrite`.
 - Format Go files with `gofmt -w <files>`; there is no repo task runner.
 - Run the CLI from source with `go run ./cmd/obscalidraw <command>`.
 - After Go changes, run `go test ./...` and `gopls` diagnostics.

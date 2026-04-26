@@ -1,0 +1,39 @@
+# Write a drawing from YAML on stdin.
+write diagram.md
+elements:
+  - id: user
+    text: User
+  - id: database
+    text: Database
+connections:
+  - from: user
+    to: database
+----
+stdout:
+$VAULT/diagram.md
+
+# Inspect the drawing created by the previous command.
+inspect diagram.md
+----
+stdout:
+file: $VAULT/diagram.md
+elements: 5
+text elements: 2
+element links: 0
+embedded files: 0
+
+# Validate the drawing created by write.
+validate diagram.md
+----
+stdout:
+ok
+
+# Surface YAML validation errors from write.
+write bad.md
+elements:
+  - id: missing-target
+connections:
+  - from: missing-target
+    to: nowhere
+----
+error: connection references unknown to element "nowhere"
