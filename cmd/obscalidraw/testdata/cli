@@ -1,5 +1,5 @@
-# Write a drawing from YAML on stdin.
-write diagram.md
+# Create a new drawing from a YAML spec file.
+create --spec=query-flow.yaml query-flow
 elements:
   - id: user
     text: User
@@ -10,34 +10,25 @@ connections:
     to: database
 ----
 stdout:
-$VAULT/diagram.md
-
-# Write can read YAML from a file instead of stdin.
-write --file=file-input.yaml file-input.md
-elements:
-  - id: worker
-    text: Worker
-----
-stdout:
-$VAULT/file-input.md
+$VAULT/Excalidraw/query-flow.md
 
 # Inspect the drawing created by the previous command.
-inspect diagram.md
+inspect Excalidraw/query-flow.md
 ----
 stdout:
-file: $VAULT/diagram.md
+file: $VAULT/Excalidraw/query-flow.md
 elements: 5
 text elements: 2
 element links: 0
 embedded files: 0
 
-# Validate the drawing created by write.
-validate diagram.md
+# Validate the created drawing.
+validate Excalidraw/query-flow.md
 ----
 stdout:
 ok
 
-# Create refuses to overwrite an existing drawing.
+# Create can create an empty drawing and refuses to overwrite it.
 create sample
 ----
 stdout:
@@ -48,126 +39,26 @@ create sample
 error: drawing already exists: $VAULT/Excalidraw/sample.md
 
 # Apply replaces an existing drawing from a YAML spec file.
-apply diagram.md --spec=apply.yaml
+apply Excalidraw/query-flow.md --spec=apply.yaml
 elements:
   - id: api
     text: API
 ----
 stdout:
-$VAULT/diagram.md
-
-# Export the raw scene JSON for a drawing.
-export-json diagram.md
-----
-stdout:
-{
-  "type": "excalidraw",
-  "version": 2,
-  "source": "https://github.com/armahishi/obscalidraw",
-  "elements": [
-    {
-      "id": "5c7f32b3",
-      "type": "rectangle",
-      "x": 0,
-      "y": 0,
-      "width": 180,
-      "height": 80,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 3
-      },
-      "seed": 1,
-      "version": 1,
-      "versionNonce": 1,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "id": "e401c753",
-          "type": "text"
-        }
-      ],
-      "updated": 0,
-      "link": null,
-      "locked": false
-    },
-    {
-      "id": "e401c753",
-      "type": "text",
-      "x": 0,
-      "y": 0,
-      "width": 180,
-      "height": 80,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 1,
-      "version": 1,
-      "versionNonce": 1,
-      "isDeleted": false,
-      "boundElements": [],
-      "updated": 0,
-      "link": null,
-      "locked": false,
-      "text": "API",
-      "fontSize": 20,
-      "fontFamily": 1,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "5c7f32b3",
-      "originalText": "API",
-      "lineHeight": 1.25
-    }
-  ],
-  "appState": {
-    "gridSize": null,
-    "viewBackgroundColor": "#ffffff"
-  },
-  "files": {}
-}
-
-# Import raw scene JSON into a new drawing and refuse overwrites.
-import-json scene.excalidraw --out=imported.md
-----
-stdout:
-$VAULT/imported.md
-
-import-json scene.excalidraw --out=imported.md
-----
-error: drawing already exists: $VAULT/imported.md
+$VAULT/Excalidraw/query-flow.md
 
 # Required command-specific flags still return focused errors.
-apply diagram.md
+apply Excalidraw/query-flow.md
 ----
 error: apply requires --spec
-
-import-json scene.excalidraw
-----
-error: import-json requires --out
 
 # Unknown commands are rejected by Cobra.
 unknown-command
 ----
 error: unknown command "unknown-command" for "obscalidraw"
 
-# Surface YAML validation errors from write.
-write bad.md
+# Surface YAML validation errors from create.
+create --spec=bad.yaml bad
 elements:
   - id: missing-target
 connections:

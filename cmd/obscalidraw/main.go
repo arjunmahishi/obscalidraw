@@ -23,13 +23,10 @@ func newRootCommand() *cobra.Command {
 	}
 	cmd.CompletionOptions.DisableDefaultCmd = true
 	cmd.AddCommand(
-		newWriteCommand(),
 		newCreateCommand(),
 		newInspectCommand(),
 		newApplyCommand(),
 		newValidateCommand(),
-		newExportJSONCommand(),
-		newImportJSONCommand(),
 	)
 	return cmd
 }

@@ -27,7 +27,7 @@
 - Preserve unknown Excalidraw JSON fields during parse/marshal.
 - Do not manually edit compressed drawing blocks; update through package APIs or
   CLI commands.
-- `create` and `import-json` must not overwrite existing files.
+- `create` must not overwrite existing files.
 
 ## CLI Conventions
 - Default vault is `~/notes/obsedian`; `OBSCALIDRAW_VAULT` overrides it.

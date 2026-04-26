@@ -29,10 +29,10 @@ go install ./cmd/obscalidraw
 
 ## Quick Start
 
-Send a YAML diagram request on stdin:
+Save a YAML diagram request and create a drawing from it:
 
 ```bash
-obscalidraw write --vault ~/notes/obsedian Excalidraw/query-flow.md <<'YAML'
+cat > /tmp/query-flow.yaml <<'YAML'
 title: Query Flow
 direction: right
 elements:
@@ -55,26 +55,24 @@ connections:
     label: query
 YAML
 
+obscalidraw create --vault ~/notes/obsedian --spec /tmp/query-flow.yaml "Query Flow"
 obscalidraw validate --vault ~/notes/obsedian Excalidraw/query-flow.md
 ```
 
 ## Commands
 
 ```bash
-obscalidraw write [--vault path] [--file input.yaml] <file>
 obscalidraw create [--vault path] [--folder Excalidraw] [--spec spec.yaml] <name>
 obscalidraw apply --spec spec.yaml [--vault path] <file>
 obscalidraw inspect [--vault path] <file>
 obscalidraw validate [--vault path] <file>
-obscalidraw export-json [--vault path] <file>
-obscalidraw import-json --out <file> [--vault path] <scene.excalidraw>
 ```
 
-`write` is the primary agent-facing command. It reads YAML from stdin by
-default, or from `--file`, and creates or replaces the target drawing scene.
-`create` and `apply` are lower-level commands that still accept spec files.
-`export-json` extracts the raw Excalidraw scene JSON. `import-json` wraps a raw
-`.excalidraw` scene in an Obsidian Excalidraw Markdown file.
+`create` creates a new drawing and refuses to overwrite existing files. Without
+`--spec`, it creates an empty drawing. With `--spec`, it compiles the YAML spec
+into the initial scene.
+
+`apply` replaces an existing drawing scene from a YAML spec file.
 
 ## YAML Spec
 
@@ -111,9 +109,8 @@ The YAML decoder is strict: unknown fields are rejected.
 - Default vault: `~/notes/obsedian`.
 - `OBSCALIDRAW_VAULT` overrides the default vault.
 - Relative drawing paths resolve under the vault; absolute paths are used as-is.
-- `create` and `import-json` refuse to overwrite existing files.
-- `write` creates the target drawing if it does not exist and replaces the scene
-  if it does.
+- `create` refuses to overwrite existing files.
+- `apply` requires an existing drawing and replaces its scene from `--spec`.
 - The parser reads raw `json` and plugin `compressed-json` drawing fences, even
   when a plugin file has `## Drawing` without `# Excalidraw Data`.
 - The writer emits raw `json` with the canonical `# Excalidraw Data` wrapper;
@@ -146,7 +143,6 @@ There is no repo task runner or CI config yet.
 
 - `apply` replaces the scene from a spec; incremental patch operations are not
   implemented yet.
-- `write` also replaces the full scene; it is not an incremental patch system.
 - YAML specs do not create image elements yet.
 - Layout is intentionally simple and deterministic.
 - Release packaging is not defined yet.

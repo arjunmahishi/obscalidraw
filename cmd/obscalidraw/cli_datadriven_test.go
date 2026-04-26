@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/armahishi/obscalidraw/pkg/excalidraw"
 	"github.com/cockroachdb/datadriven"
 )
 
@@ -59,22 +58,8 @@ func testArgPath(t *testing.T, vault string, d *datadriven.TestData, arg string)
 	}
 	path := filepath.Join(vault, arg)
 	switch {
-	case d.Cmd == "write" && strings.HasSuffix(arg, ".yaml"):
+	case (d.Cmd == "create" || d.Cmd == "apply") && strings.HasSuffix(arg, ".yaml"):
 		if err := os.WriteFile(path, []byte(d.Input), 0644); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	case d.Cmd == "apply" && strings.HasSuffix(arg, ".yaml"):
-		if err := os.WriteFile(path, []byte(d.Input), 0644); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	case d.Cmd == "import-json" && strings.HasSuffix(arg, ".excalidraw"):
-		data, err := excalidraw.MarshalScene(excalidraw.NewScene())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, data, 0644); err != nil {
 			t.Fatal(err)
 		}
 		return path
