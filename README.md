@@ -13,6 +13,8 @@ because the plugin can read it and raw JSON is easier to debug.
 
 ## Install
 
+Requires Go 1.26.2 or newer.
+
 Install the latest version from GitHub:
 
 ```bash
