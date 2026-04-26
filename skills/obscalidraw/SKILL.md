@@ -77,6 +77,7 @@ connections:
 - Prefer semantic YAML specs over raw Excalidraw JSON.
 - Use stable element IDs in specs so regenerated drawings produce stable block references.
 - Use Obsidian links in `link`, such as `[[Some Note]]`, when elements should appear in backlinks.
+- Keep connection labels short, at most 32 runes. Put explanatory prose in standalone `text` elements so generated diagrams stay readable.
 
 ## Current Limitations
 

@@ -95,13 +95,18 @@ Connection fields:
 
 - `from`: source element ID.
 - `to`: target element ID.
-- `label`: optional arrow label.
+- `label`: optional short arrow label, up to 32 runes. Use standalone `text`
+  elements for longer notes.
 
 Defaults are width `180`, height `80`, and direction `right`. Use direction
 `down` for top-to-bottom layout. Element IDs must be non-empty and unique;
 connections must reference known element IDs.
 
 The YAML decoder is strict: unknown fields are rejected.
+
+The compiler rejects generated diagrams with overlapping or too-close elements
+and unreadable connection labels. Keep arrow labels short; explanatory prose
+belongs in nearby `text` elements.
 
 ## Obsidian Compatibility
 

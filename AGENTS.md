@@ -38,6 +38,7 @@
   known element IDs.
 - YAML defaults: width `180`, height `80`, direction `right`; use `down` for
   top-to-bottom layout.
+- Keep connection labels short, at most 32 runes; use standalone text elements for longer notes.
 
 ## Version Control
 - This repo uses JJ. Prefer `jj status`, `jj diff`, and `jj desc` over git.

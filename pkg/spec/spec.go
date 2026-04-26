@@ -13,8 +13,11 @@ import (
 )
 
 const (
-	DefaultWidth  = 180
-	DefaultHeight = 80
+	DefaultWidth             = 180
+	DefaultHeight            = 80
+	maxConnectionLabelRunes  = 32
+	collisionPadding         = 16
+	connectionLabelClearance = 80
 )
 
 type Spec struct {
@@ -103,6 +106,7 @@ func (s Spec) Compile() (excalidraw.Scene, error) {
 	}
 	positions := layout.Positions(ids, layout.Direction(s.Direction))
 	placed := map[string]placedElement{}
+	occupied := make([]namedRect, 0, len(s.Elements)+len(s.Connections))
 	for _, el := range s.Elements {
 		x, y := positions[el.ID].X, positions[el.ID].Y
 		if el.X != nil {
@@ -113,6 +117,17 @@ func (s Spec) Compile() (excalidraw.Scene, error) {
 		}
 		width := valueOr(el.Width, DefaultWidth)
 		height := valueOr(el.Height, DefaultHeight)
+		if !isFinite(x) || !isFinite(y) || !isFinite(width) || !isFinite(height) {
+			return excalidraw.Scene{}, fmt.Errorf("element %q has non-finite geometry", el.ID)
+		}
+		if width <= 0 || height <= 0 {
+			return excalidraw.Scene{}, fmt.Errorf("element %q has non-positive size", el.ID)
+		}
+		placedRect := namedRect{name: fmt.Sprintf("element %q", el.ID), rect: rect{x: x, y: y, width: width, height: height}}
+		if overlap, ok := firstOverlap(placedRect, occupied); ok {
+			return excalidraw.Scene{}, fmt.Errorf("%s overlaps or is too close to %s", placedRect.name, overlap.name)
+		}
+		occupied = append(occupied, placedRect)
 		shapeID := excalidraw.StableID("shape:" + el.ID)
 		textID := excalidraw.StableID("text:" + el.ID)
 		if isTextOnly(el.Type) {
@@ -148,14 +163,62 @@ func (s Spec) Compile() (excalidraw.Scene, error) {
 		)
 		scene.Elements = append(scene.Elements, arrow)
 		if strings.TrimSpace(conn.Label) != "" {
+			labelText := strings.TrimSpace(conn.Label)
+			if len([]rune(labelText)) > maxConnectionLabelRunes {
+				return excalidraw.Scene{}, fmt.Errorf(
+					"connection from %q to %q has label longer than %d runes; use a text element for longer notes",
+					conn.From, conn.To, maxConnectionLabelRunes,
+				)
+			}
 			labelID := excalidraw.StableID("label:" + conn.From + ":" + conn.To + ":" + conn.Label)
-			x, y, width, height := connectionLabelBounds(conn.Label, start, end)
-			label := excalidraw.NewText(labelID, conn.Label, x, y, width, height)
+			labelRect, err := connectionLabelRect(conn, start, end, occupied)
+			if err != nil {
+				return excalidraw.Scene{}, err
+			}
+			label := excalidraw.NewText(labelID, labelText, labelRect.x, labelRect.y, labelRect.width, labelRect.height)
 			label.BackgroundColor = "#ffffff"
 			scene.Elements = append(scene.Elements, label)
+			occupied = append(occupied, namedRect{name: fmt.Sprintf("label %q -> %q", conn.From, conn.To), rect: labelRect})
 		}
 	}
 	return scene, scene.Validate()
+}
+
+type namedRect struct {
+	name string
+	rect rect
+}
+
+type rect struct {
+	x      float64
+	y      float64
+	width  float64
+	height float64
+}
+
+func (r rect) padded(padding float64) rect {
+	return rect{
+		x:      r.x - padding,
+		y:      r.y - padding,
+		width:  r.width + 2*padding,
+		height: r.height + 2*padding,
+	}
+}
+
+func (r rect) intersects(other rect) bool {
+	return r.x < other.x+other.width &&
+		r.x+r.width > other.x &&
+		r.y < other.y+other.height &&
+		r.y+r.height > other.y
+}
+
+func firstOverlap(candidate namedRect, occupied []namedRect) (namedRect, bool) {
+	for _, existing := range occupied {
+		if candidate.rect.padded(collisionPadding).intersects(existing.rect) {
+			return existing, true
+		}
+	}
+	return namedRect{}, false
 }
 
 type placedElement struct {
@@ -205,17 +268,66 @@ func ellipseEdgePoint(from placedElement, dx, dy float64) layout.Point {
 	return layout.Point{X: center.X + dx*scale, Y: center.Y + dy*scale}
 }
 
-func connectionLabelBounds(
-	label string, start, end layout.Point,
-) (float64, float64, float64, float64) {
-	width := math.Max(120, math.Min(240, float64(len([]rune(label))*10+24)))
-	height := 36.0
+func connectionLabelRect(
+	conn Connection, start, end layout.Point, occupied []namedRect,
+) (rect, error) {
+	label := strings.TrimSpace(conn.Label)
+	width, height := connectionLabelSize(label)
 	midX := (start.X + end.X) / 2
 	midY := (start.Y + end.Y) / 2
-	if math.Abs(end.X-start.X) >= math.Abs(end.Y-start.Y) {
-		return midX - width/2, midY - height - 12, width, height
+	candidate := func(x, y float64) rect {
+		return rect{x: x, y: y, width: width, height: height}
 	}
-	return midX + 12, midY - height/2, width, height
+	var candidates []rect
+	if math.Abs(end.X-start.X) >= math.Abs(end.Y-start.Y) {
+		for _, offset := range []float64{connectionLabelClearance, 120, 180, 260} {
+			candidates = append(candidates,
+				candidate(midX-width/2, midY-height-offset),
+				candidate(midX-width/2, midY+offset),
+				candidate(midX+offset, midY-height/2),
+				candidate(midX-width-offset, midY-height/2),
+			)
+		}
+	} else {
+		for _, offset := range []float64{connectionLabelClearance, 120, 180, 260} {
+			candidates = append(candidates,
+				candidate(midX+offset, midY-height/2),
+				candidate(midX-width-offset, midY-height/2),
+				candidate(midX-width/2, midY-height-offset),
+				candidate(midX-width/2, midY+offset),
+			)
+		}
+	}
+	name := fmt.Sprintf("label %q -> %q", conn.From, conn.To)
+	for _, candidate := range candidates {
+		if _, ok := firstOverlap(namedRect{name: name, rect: candidate}, occupied); !ok {
+			return candidate, nil
+		}
+	}
+	return rect{}, fmt.Errorf(
+		"connection label from %q to %q cannot be placed without overlap or being too close to another element",
+		conn.From, conn.To,
+	)
+}
+
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func connectionLabelSize(label string) (float64, float64) {
+	runes := len([]rune(label))
+	width := math.Max(120, math.Min(240, float64(runes)*10+24))
+	charsPerLine := maxInt(1, int((width-24)/10))
+	lines := int(math.Ceil(float64(runes) / float64(charsPerLine)))
+	height := math.Max(36, float64(lines)*25)
+	return width, height
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func valueOr(v *float64, fallback float64) float64 {

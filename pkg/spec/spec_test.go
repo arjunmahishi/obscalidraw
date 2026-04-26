@@ -163,7 +163,86 @@ func TestCompileSpec(t *testing.T) {
 			if got, want := label.BackgroundColor, "#ffffff"; got != want {
 				t.Fatalf("label background = %q, want %q", got, want)
 			}
+			for _, el := range []excalidraw.Element{userShape, apiShape} {
+				if elementRect(label).intersects(elementRect(el)) {
+					t.Fatalf("label overlaps element %q", el.ID)
+				}
+			}
 		})
+	}
+}
+
+func TestCompileSpecRejectsUnreadableGeometry(t *testing.T) {
+	x0, y0 := 0.0, 0.0
+	xOverlap, yOverlap := 100.0, 0.0
+	tests := []struct {
+		name    string
+		spec    Spec
+		wantErr string
+	}{
+		{
+			name: "overlapping elements",
+			spec: Spec{Elements: []Element{
+				{ID: "first", X: &x0, Y: &y0},
+				{ID: "second", X: &xOverlap, Y: &yOverlap},
+			}},
+			wantErr: "element \"second\" overlaps or is too close to element \"first\"",
+		},
+		{
+			name: "long connection label",
+			spec: Spec{
+				Elements: []Element{{ID: "agent"}, {ID: "cli"}},
+				Connections: []Connection{{
+					From:  "agent",
+					To:    "cli",
+					Label: "this label is far too long to stay readable on an arrow",
+				}},
+			},
+			wantErr: "has label longer than 32 runes",
+		},
+		{
+			name:    "non-positive element size",
+			spec:    Spec{Elements: []Element{{ID: "bad", Width: ptr(0)}}},
+			wantErr: "element \"bad\" has non-positive size",
+		},
+		{
+			name:    "non-finite element geometry",
+			spec:    Spec{Elements: []Element{{ID: "bad", X: ptr(math.NaN())}}},
+			wantErr: "element \"bad\" has non-finite geometry",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := test.spec.Compile()
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("error = %q, want to contain %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestCompileSpecPlacesParallelLabelsWithoutOverlap(t *testing.T) {
+	s := Spec{
+		Elements: []Element{{ID: "left"}, {ID: "right"}},
+		Connections: []Connection{
+			{From: "left", To: "right", Label: "first"},
+			{From: "left", To: "right", Label: "second"},
+		},
+	}
+	scene, err := s.Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels := connectionLabels(scene.Elements)
+	if got, want := len(labels), 2; got != want {
+		t.Fatalf("labels = %d, want %d", got, want)
+	}
+	if elementRect(labels[0]).intersects(elementRect(labels[1])) {
+		t.Fatalf("parallel labels overlap: %+v and %+v", labels[0], labels[1])
 	}
 }
 
@@ -218,6 +297,20 @@ func requireBoundElement(t *testing.T, el excalidraw.Element, id, typ string) {
 		}
 	}
 	t.Fatalf("element %q bound elements = %#v, want %s %q", el.ID, el.BoundElements, typ, id)
+}
+
+func connectionLabels(elements []excalidraw.Element) []excalidraw.Element {
+	var labels []excalidraw.Element
+	for _, el := range elements {
+		if el.Type == "text" && el.ContainerID == nil {
+			labels = append(labels, el)
+		}
+	}
+	return labels
+}
+
+func elementRect(el excalidraw.Element) rect {
+	return rect{x: el.X, y: el.Y, width: el.Width, height: el.Height}
 }
 
 func TestValidateRejectsInvalidSpec(t *testing.T) {
