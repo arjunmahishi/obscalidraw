@@ -93,10 +93,38 @@ func TestParseDrawingJSONWithBackticksInText(t *testing.T) {
 	}
 }
 
-func TestParseRejectsCompressedJSON(t *testing.T) {
-	input := []byte("# Excalidraw Data\n\n## Drawing\n```compressed-json\nabc\n```\n")
-	_, err := Parse(input)
-	if err == nil || !strings.Contains(err.Error(), "compressed-json") {
-		t.Fatalf("expected compressed-json error, got %v", err)
+func TestParseCompressedJSON(t *testing.T) {
+	chunked := compressedSceneFixture[:120] + "\n\n" + compressedSceneFixture[120:]
+	input := []byte("# Excalidraw Data\n\n## Text Elements\nMarkdown text ^text1234\n\n%%\n## Drawing\n```compressed-json\n" + chunked + "\n```\n%%\n")
+	parsed, err := Parse(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(parsed.Scene.Elements), 1; got != want {
+		t.Fatalf("elements = %d, want %d", got, want)
+	}
+	if got, want := parsed.Scene.Elements[0].Text, "Markdown text"; got != want {
+		t.Fatalf("scene text = %q, want %q", got, want)
+	}
+
+	data, err := parsed.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "```compressed-json") {
+		t.Fatalf("marshal should write raw json, got:\n%s", data)
+	}
+	if !strings.Contains(string(data), "```json") {
+		t.Fatalf("marshal should write json fence, got:\n%s", data)
 	}
 }
+
+func TestParseInvalidCompressedJSON(t *testing.T) {
+	input := []byte("# Excalidraw Data\n\n## Drawing\n```compressed-json\nabc\n```\n")
+	_, err := Parse(input)
+	if err == nil || !strings.Contains(err.Error(), "decompress drawing") {
+		t.Fatalf("expected decompression error, got %v", err)
+	}
+}
+
+const compressedSceneFixture = "N4KABGBEAuCeAOBTSAuKiAeBjAhgGwEsATAJxwHdIAacKAN0RIGcCB7AO1TACYaJImrAK4ksyNDERNo1WpER5EAW0TtoTLgG1aEUBH1RiXSRmgBGbgGYALLIP84SY9Ewy+9yBi4AGdwciwPn76kOTE0AAWXGbevjohEYgEAOYRMmgArHH2UC6mxgASCnisdh6sJCkE7PgAKq6FxaXxAL60ALrukDjw8ADK0DguXHohdASI5ABCOFgA1skkwuxEAMKsJSTGAMQAZvsHkLQtXbsEihpowG0tQA"

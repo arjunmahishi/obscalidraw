@@ -59,6 +59,6 @@ connections:
 
 ## Current Limitations
 
-- The initial CLI writes raw `json` drawing sections.
-- Existing `compressed-json` drawings are detected but not edited yet.
+- The CLI can read raw `json` and plugin `compressed-json` drawing sections.
+- The CLI writes raw `json` drawing sections because the plugin can read them and raw JSON is easier to debug.
 - Embedded files are preserved by the parser/serializer, but the YAML spec does not create image elements yet.

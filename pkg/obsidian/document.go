@@ -259,12 +259,6 @@ func drawingJSON(pluginData string) (string, error) {
 	if start < 0 {
 		return "", fmt.Errorf("missing ## Drawing json fence")
 	}
-	if format == "compressed-json" {
-		return "", fmt.Errorf("compressed-json is not supported yet")
-	}
-	if format != "json" {
-		return "", fmt.Errorf("unsupported drawing fence format %q", format)
-	}
 	end := -1
 	for i := start; i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) == "```" {
@@ -275,7 +269,26 @@ func drawingJSON(pluginData string) (string, error) {
 	if end < 0 {
 		return "", fmt.Errorf("missing closing drawing fence")
 	}
-	sceneJSON := strings.Join(lines[start:end], "\n")
+	body := strings.Join(lines[start:end], "\n")
+	switch format {
+	case "json":
+		return validSceneJSON(body)
+	case "compressed-json":
+		decoded, err := decompressLZStringBase64(body)
+		if err != nil {
+			return "", fmt.Errorf("decompress drawing: %w", err)
+		}
+		sceneJSON, err := validSceneJSON(decoded)
+		if err != nil {
+			return "", fmt.Errorf("decompress drawing: %w", err)
+		}
+		return sceneJSON, nil
+	default:
+		return "", fmt.Errorf("unsupported drawing fence format %q", format)
+	}
+}
+
+func validSceneJSON(sceneJSON string) (string, error) {
 	var raw json.RawMessage
 	if err := json.Unmarshal([]byte(sceneJSON), &raw); err != nil {
 		return "", err
