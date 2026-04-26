@@ -19,6 +19,8 @@ func run(args []string) error {
 		return nil
 	}
 	switch args[0] {
+	case "write":
+		return runWrite(args[1:])
 	case "create":
 		return runCreate(args[1:])
 	case "inspect":
@@ -41,6 +43,7 @@ func run(args []string) error {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `Usage:
+  obscalidraw write [--vault path] [--file input.yaml] <file>
   obscalidraw create [--vault path] [--folder Excalidraw] [--spec spec.yaml] <name>
   obscalidraw inspect [--vault path] <file>
   obscalidraw apply --spec spec.yaml [--vault path] <file>

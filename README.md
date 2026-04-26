@@ -27,9 +27,10 @@ go install ./cmd/obscalidraw
 
 ## Quick Start
 
-Create a spec file:
+Send a YAML diagram request on stdin:
 
-```yaml
+```bash
+obscalidraw write --vault ~/notes/obsedian Excalidraw/query-flow.md <<'YAML'
 title: Query Flow
 direction: right
 elements:
@@ -50,18 +51,15 @@ connections:
   - from: api
     to: db
     label: query
-```
+YAML
 
-Create and validate the drawing:
-
-```bash
-obscalidraw create --vault ~/notes/obsedian --folder Excalidraw --spec query-flow.yaml "Query Flow"
 obscalidraw validate --vault ~/notes/obsedian Excalidraw/query-flow.md
 ```
 
 ## Commands
 
 ```bash
+obscalidraw write [--vault path] [--file input.yaml] <file>
 obscalidraw create [--vault path] [--folder Excalidraw] [--spec spec.yaml] <name>
 obscalidraw apply --spec spec.yaml [--vault path] <file>
 obscalidraw inspect [--vault path] <file>
@@ -70,10 +68,11 @@ obscalidraw export-json [--vault path] <file>
 obscalidraw import-json --out <file> [--vault path] <scene.excalidraw>
 ```
 
-`create` creates a new Obsidian Excalidraw Markdown file. `apply` replaces an
-existing drawing scene with the compiled YAML spec. `export-json` extracts the
-raw Excalidraw scene JSON. `import-json` wraps a raw `.excalidraw` scene in an
-Obsidian Excalidraw Markdown file.
+`write` is the primary agent-facing command. It reads YAML from stdin by
+default, or from `--file`, and creates or replaces the target drawing scene.
+`create` and `apply` are lower-level commands that still accept spec files.
+`export-json` extracts the raw Excalidraw scene JSON. `import-json` wraps a raw
+`.excalidraw` scene in an Obsidian Excalidraw Markdown file.
 
 ## YAML Spec
 
@@ -103,12 +102,16 @@ Defaults are width `180`, height `80`, and direction `right`. Use direction
 `down` for top-to-bottom layout. Element IDs must be non-empty and unique;
 connections must reference known element IDs.
 
+The YAML decoder is strict: unknown fields are rejected.
+
 ## Obsidian Compatibility
 
 - Default vault: `~/notes/obsedian`.
 - `OBSCALIDRAW_VAULT` overrides the default vault.
 - Relative drawing paths resolve under the vault; absolute paths are used as-is.
 - `create` and `import-json` refuse to overwrite existing files.
+- `write` creates the target drawing if it does not exist and replaces the scene
+  if it does.
 - The parser reads raw `json` and plugin `compressed-json` drawing fences.
 - The writer emits raw `json`; Obsidian Excalidraw can read it.
 - Unknown Excalidraw JSON fields are preserved during parse and marshal.
@@ -139,6 +142,7 @@ There is no repo task runner or CI config yet.
 
 - `apply` replaces the scene from a spec; incremental patch operations are not
   implemented yet.
+- `write` also replaces the full scene; it is not an incremental patch system.
 - YAML specs do not create image elements yet.
 - Layout is intentionally simple and deterministic.
 - Release packaging is not defined yet.

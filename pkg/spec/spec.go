@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -40,13 +41,30 @@ type Connection struct {
 }
 
 func ParseFile(path string) (Spec, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return Spec{}, err
 	}
+	defer f.Close()
+	return Parse(f)
+}
+
+func Parse(r io.Reader) (Spec, error) {
 	var spec Spec
-	if err := yaml.Unmarshal(data, &spec); err != nil {
+	decoder := yaml.NewDecoder(r)
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&spec); err != nil {
+		if err == io.EOF {
+			return Spec{}, fmt.Errorf("empty spec")
+		}
 		return Spec{}, err
+	}
+	var extra yaml.Node
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err != nil {
+			return Spec{}, err
+		}
+		return Spec{}, fmt.Errorf("unexpected additional YAML document")
 	}
 	return spec, spec.Validate()
 }

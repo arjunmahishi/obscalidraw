@@ -9,15 +9,35 @@ Use `obscalidraw` to create and update drawings for the Obsidian Excalidraw plug
 
 ## Core Workflow
 
-1. Write a small YAML spec describing the diagram.
-2. Run `obscalidraw create` for new drawings or `obscalidraw apply` for existing drawings.
-3. Run `obscalidraw validate` after writing.
+1. Send a YAML diagram request to `obscalidraw write` on stdin.
+2. Run `obscalidraw validate` after writing.
 
 ## Commands
 
 ```bash
-obscalidraw create --vault ~/notes/obsedian --folder Excalidraw --spec query-flow.yaml "Query Flow"
-obscalidraw apply --vault ~/notes/obsedian --spec query-flow.yaml Excalidraw/query-flow.md
+obscalidraw write --vault ~/notes/obsedian Excalidraw/query-flow.md <<'YAML'
+title: Query Flow
+direction: right
+elements:
+  - id: user
+    type: box
+    text: User
+  - id: api
+    type: box
+    text: API Server
+    link: "[[API Server]]"
+  - id: db
+    type: ellipse
+    text: Database
+connections:
+  - from: user
+    to: api
+    label: request
+  - from: api
+    to: db
+    label: query
+YAML
+
 obscalidraw inspect --vault ~/notes/obsedian Excalidraw/query-flow.md
 obscalidraw validate --vault ~/notes/obsedian Excalidraw/query-flow.md
 obscalidraw export-json --vault ~/notes/obsedian Excalidraw/query-flow.md
@@ -53,7 +73,7 @@ connections:
 ## Rules
 
 - Do not manually edit `compressed-json` drawing sections.
-- Prefer semantic YAML specs over raw Excalidraw JSON.
+- Prefer semantic YAML on stdin over raw Excalidraw JSON or sidecar spec files.
 - Use stable element IDs in specs so regenerated drawings produce stable block references.
 - Use Obsidian links in `link`, such as `[[Some Note]]`, when elements should appear in backlinks.
 
@@ -61,4 +81,5 @@ connections:
 
 - The CLI can read raw `json` and plugin `compressed-json` drawing sections.
 - The CLI writes raw `json` drawing sections because the plugin can read them and raw JSON is easier to debug.
+- `write` replaces the full scene; incremental patch operations are not implemented yet.
 - Embedded files are preserved by the parser/serializer, but the YAML spec does not create image elements yet.

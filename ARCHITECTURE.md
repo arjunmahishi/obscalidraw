@@ -1,12 +1,12 @@
 # Architecture
 
 Obscalidraw is a CLI bridge between agents and Obsidian Excalidraw drawings. It
-lets agents describe diagrams with semantic YAML specs instead of manually
+lets agents describe diagrams with semantic YAML on stdin instead of manually
 editing Obsidian Markdown wrappers or Excalidraw JSON.
 
 ```mermaid
 flowchart LR
-    Agent[Agent] -->|writes YAML spec / runs CLI| CLI[obscalidraw CLI]
+    Agent[Agent] -->|YAML on stdin / runs CLI| CLI[obscalidraw CLI]
     CLI --> Spec[pkg/spec]
     Spec --> Layout[pkg/layout]
     Spec --> Scene[pkg/excalidraw]
@@ -29,7 +29,7 @@ sequenceDiagram
     participant Doc as pkg/obsidian
     participant Vault as Obsidian vault
 
-    Agent->>CLI: obscalidraw create/apply --spec diagram.yaml
+    Agent->>CLI: obscalidraw write drawing.md < YAML
     CLI->>Spec: parse and validate YAML spec
     Spec->>Scene: compile semantic elements into Excalidraw scene
     CLI->>Doc: create or update Obsidian Excalidraw document
@@ -46,7 +46,7 @@ sequenceDiagram
 
 | Component | Responsibility |
 | --- | --- |
-| Agent | Produces YAML specs and invokes the CLI. |
+| Agent | Sends YAML diagram requests on stdin and invokes the CLI. |
 | `cmd/obscalidraw` | Handles flags, paths, stdout/stderr, and command dispatch. |
 | `pkg/spec` | Parses, validates, and compiles semantic YAML diagram specs. |
 | `pkg/layout` | Provides deterministic default positions. |
@@ -67,9 +67,9 @@ drawing as `compressed-json` when Obsidian saves it.
 
 ## Update Model
 
-`apply` currently replaces the scene from a compiled YAML spec. It preserves the
-Obsidian Markdown wrapper and unknown Excalidraw JSON fields, but it is not an
-incremental patch system yet.
+`write` and `apply` currently replace the scene from a compiled YAML request.
+They preserve the Obsidian Markdown wrapper and unknown Excalidraw JSON fields,
+but they are not incremental patch systems yet.
 
 Future patch-style updates should flow through the same packages:
 
